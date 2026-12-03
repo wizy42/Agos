@@ -19,7 +19,7 @@ Founder Inbox data source: `collection://42289f2e-f0a3-81e2-a68b-000b63384239`
 
 | Column | Meaning |
 |---|---|
-| `Handler` | `Wizy` (his), `Agent proposed` (you offered, he has not said yes), `Agent` (handed to you: that is his approval for the steps the row describes) |
+| `Handler` | `Wizy` (his), `Agent proposed` (you offered, he has not said yes), `Agent` (handed to you: that is his approval for the steps the row describes), `Nod` (handed to Nod, n8n's agent on his Mac: never touch these rows) |
 | `Status` | `Open`, `Needs info` (you asked him), `Answered` (he answered), `In progress`, `Done`, `Stale` |
 | `Agent question` | Your one question when you are stuck |
 | `Answer` | His reply |
@@ -54,7 +54,7 @@ For each row:
 
 ## Step 2 — Offer to take more
 
-Then look at rows with `Status = Open` and an empty `Handler`. For each, decide
+Then look at rows with `Status = Open` and an empty `Handler` (never a `Nod` row). For each, decide
 whether you could do it end to end with the tools below.
 
 - Yes: `Handler = Agent proposed`, and one `Agent log` line: "Can do: <the
