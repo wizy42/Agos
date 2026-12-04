@@ -1,6 +1,7 @@
 // Scaleway Serverless Function (Node, ES module, inline editor): serves the waitlist pages of the EU
 // products by Host header and stores signups as private JSON objects in a Scaleway bucket.
-// Env: BUCKET (e.g. convergence-waitlists), REGION (fr-par). Secrets: S3_ACCESS_KEY, S3_SECRET_KEY.
+// Env: SITE (justeo | wrangly | frosc), BUCKET (e.g. convergence-waitlists), REGION (fr-par).
+// Secrets: S3_ACCESS_KEY, S3_SECRET_KEY.
 // Generated from waitlists/sites/*/index.html by waitlists/eu/build.py; edit the pages there.
 import crypto from "node:crypto";
 
@@ -45,10 +46,22 @@ function json(status, obj) {
   return { statusCode: status, headers: { "Content-Type": "application/json" }, body: JSON.stringify(obj) };
 }
 
+const HOST_HEADERS = ["x-forwarded-host", "x-original-host", "x-envoy-original-host", ":authority", "host"];
+
+function hostCandidates(event) {
+  const h = {};
+  for (const [k, v] of Object.entries(event.headers || {})) h[k.toLowerCase()] = String(v);
+  const out = HOST_HEADERS.map((k) => h[k]).filter(Boolean);
+  const fwd = /host=([^;,\s]+)/i.exec(h.forwarded || "");
+  if (fwd) out.unshift(fwd[1]);
+  return out.map((v) => v.split(",")[0].trim().toLowerCase().split(":")[0]);
+}
+
 function siteFor(event) {
-  const h = event.headers || {};
-  const host = String(h.host || h.Host || h["x-forwarded-host"] || "").toLowerCase().split(":")[0];
-  if (HOSTS[host]) return HOSTS[host];
+  // Scaleway does not pass the custom domain to the function, so each site runs as its own
+  // function with SITE set; the host and ?site= checks cover local tests and the default URL.
+  if (PAGES[process.env.SITE]) return process.env.SITE;
+  for (const host of hostCandidates(event)) if (HOSTS[host]) return HOSTS[host];
   const q = (event.queryStringParameters || {}).site; // for testing on the default function URL
   return PAGES[q] ? q : null;
 }
@@ -59,7 +72,9 @@ async function handle(event) {
   const site = siteFor(event);
   const method = (event.httpMethod || "GET").toUpperCase();
   const path = event.path || "/";
-  if (!site) return { statusCode: 404, headers: { "Content-Type": "text/plain" }, body: "Not found" };
+  if (!site) {
+    return { statusCode: 404, headers: { "Content-Type": "text/plain" }, body: "Not found" };
+  }
   if (method === "POST" && path.replace(/\/+$/, "") === "/join") {
     let raw = event.body || "";
     if (event.isBase64Encoded) raw = Buffer.from(raw, "base64").toString("utf8");
